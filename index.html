@@ -13,23 +13,40 @@
 </head>
 <body>
 <div class="box">
-  <div>옵시디언 노트를 여는 중…</div>
+  <div id="label">옵시디언 노트를 여는 중…</div>
   <a class="btn" id="go" href="#">옵시디언에서 열기</a>
   <p class="small" id="info"></p>
 </div>
 <script>
-  // 사용법: https://(주소)/o/?vault=보관함&file=경로
-  //   → obsidian://open?vault=보관함&file=경로 로 이동
-  // 지금 쓰는 obsidian:// 링크의 "obsidian://open" 부분만 이 페이지 주소로 바꾸면 됩니다.
-  var q = window.location.search;
-  var target = q ? "obsidian://open" + q : "";
+  // 기본 보관함 이름
+  var VAULT = "Book Note";
+
+  // 사용할 수 있는 주소 형식
+  //  1) 짧은 형식: https://munfaty.github.io/o/?노트이름
+  //                https://munfaty.github.io/o/?폴더/노트이름   (이름이 겹칠 때)
+  //  2) 예전 형식: https://munfaty.github.io/o/?vault=보관함&file=경로  (계속 작동)
+  var q = window.location.search.replace(/^\?/, "");
+  if (!q && window.location.hash) q = window.location.hash.replace(/^#/, "");
+
+  var target = "";
+  var name = "";
+  if (q) {
+    if (/(^|&)(vault|file|path)=/.test(q)) {
+      target = "obsidian://open?" + q;
+    } else {
+      try { name = decodeURIComponent(q.replace(/\+/g, " ")); } catch (e) { name = q; }
+      target = "obsidian://open?vault=" + encodeURIComponent(VAULT) + "&file=" + encodeURIComponent(name);
+    }
+  }
+
   var go = document.getElementById("go");
   if (target) {
+    if (name) document.getElementById("label").textContent = "「" + name.split("/").pop() + "」 노트를 여는 중…";
     go.href = target;
     window.location.href = target;
   } else {
     go.style.display = "none";
-    document.getElementById("info").textContent = "링크에 노트 정보(?vault=…&file=…)가 없습니다.";
+    document.getElementById("info").textContent = "주소에 노트 이름이 없습니다. 예: munfaty.github.io/o/?노트이름";
   }
 </script>
 </body>
