@@ -61,12 +61,17 @@
   function titleOf(link) {
     var t = "";
     var hash = link.split("#")[1] || "";
-    t = hash.split("&section-id=")[0];
-    try { t = decodeURIComponent(t); } catch (e) {}
+    if (!/^section-id=/i.test(hash)) {
+      t = hash.split("&section-id=")[0];
+      try { t = decodeURIComponent(t); } catch (e) {}
+    }
     if (!t) {
-      var sec = link.split("#")[0].split("/").pop() || "";
-      try { sec = decodeURIComponent(sec); } catch (e) {}
-      t = sec.replace(/\.one$/i, "");
+      // 섹션 링크: "책 섹션" (예: 1.창세기 1장)
+      var parts = link.split("#")[0].split("/");
+      var sec = parts.pop() || "", grp = parts.pop() || "";
+      try { sec = decodeURIComponent(sec); grp = decodeURIComponent(grp); } catch (e) {}
+      sec = sec.replace(/\.one$/i, "");
+      t = (grp && !/^https?:$|onenote/i.test(grp) ? grp + " " : "") + sec;
     }
     return t || "원노트 페이지";
   }
