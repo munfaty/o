@@ -32,7 +32,19 @@
   var name = "";
   var pdfMatch = q.match(/(?:^|&)pdf=([^&]*)/);
   var filesMatch = /^files(&|=|$)/.test(q);
-  if (filesMatch) {
+  var onMatch = q.match(/^on=([\s\S]*)$/);
+  if (onMatch) {
+    // 5) 원노트 페이지 열기: https://munfaty.github.io/o/?on=<원노트 페이지 링크(인코딩)>
+    //    → onenote: 링크로 원노트 앱의 해당 페이지를 엶
+    var onLink = onMatch[1];
+    try { onLink = decodeURIComponent(onLink); } catch (e) {}
+    if (window.location.hash && onLink.indexOf("#") < 0) onLink += window.location.hash;
+    if (!/^onenote:/i.test(onLink)) onLink = "onenote:" + onLink;
+    target = onLink;
+    document.title = "원노트 열기";
+    document.getElementById("label").textContent = "원노트 페이지를 여는 중…";
+    document.getElementById("go").textContent = "원노트에서 열기";
+  } else if (filesMatch) {
     // 4) 파일 앱 열기: https://munfaty.github.io/o/?files
     //    → 아이패드·아이폰 파일 앱을 마지막으로 보던 위치에서 엶
     target = "shareddocuments://";
