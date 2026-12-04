@@ -31,7 +31,15 @@
   var target = "";
   var name = "";
   var pdfMatch = q.match(/(?:^|&)pdf=([^&]*)/);
-  if (pdfMatch) {
+  var filesMatch = /^files(&|=|$)/.test(q);
+  if (filesMatch) {
+    // 4) 파일 앱 열기: https://munfaty.github.io/o/?files
+    //    → 아이패드·아이폰 파일 앱을 마지막으로 보던 위치에서 엶
+    target = "shareddocuments://";
+    document.title = "파일 앱 열기";
+    document.getElementById("label").textContent = "파일 앱을 여는 중…";
+    document.getElementById("go").textContent = "파일 앱 열기";
+  } else if (pdfMatch) {
     // 3) PDF 형식: https://munfaty.github.io/o/?pdf=드라이브 안의 경로
     //    → 아이패드 단축어 "논문 열기"를 실행해 파일 앱에서 PDF를 엶
     var pdfPath = "";
