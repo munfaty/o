@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>원노트 → 로고스 링크</title>
+<style>
+  body { font-family: -apple-system, "Apple SD Gothic Neo", sans-serif; background: #f6f5f2; color: #222; margin: 0; padding: 24px; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p.help { color: #666; font-size: 14px; margin: 0 0 16px; line-height: 1.5; }
+  #box { min-height: 90px; background: #fff; border: 2px dashed #b9a7e8; border-radius: 12px; padding: 14px; font-size: 14px; color: #555; outline: none; word-break: break-all; }
+  #box:empty:before { content: "여기를 누르고 붙여넣기 (Cmd+V)"; color: #aaa; }
+  #result { margin-top: 18px; display: none; background: #fff; border-radius: 12px; padding: 16px; }
+  #result a { color: #7c3aed; font-size: 16px; }
+  button { margin-top: 12px; padding: 12px 20px; font-size: 16px; border: 0; border-radius: 10px; background: #7c3aed; color: #fff; }
+  button.sub { background: #e9e4f7; color: #4b2a9e; margin-left: 6px; }
+  #msg { margin-top: 10px; font-size: 14px; color: #2f7d32; min-height: 18px; }
+  #err { margin-top: 12px; font-size: 14px; color: #b3261e; display: none; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>원노트 → 로고스 링크</h1>
+  <p class="help">맥 원노트에서 페이지를 우클릭 → <b>페이지에 대한 링크 복사</b> → 아래 칸에 붙여넣기.<br>
+  로고스용 링크가 자동으로 복사돼요. 로고스 메모에 Cmd+V 하면 끝.</p>
+  <div id="box" contenteditable="true"></div>
+  <div id="err"></div>
+  <div id="result">
+    <div><a id="link" href="#" target="_blank"></a></div>
+    <button id="copy">로고스용 링크 복사</button>
+    <button id="again" class="sub">다시 하기</button>
+    <div id="msg"></div>
+  </div>
+</div>
+<script>
+  var BASE = "https://munfaty.github.io/o/?on=";
+  var box = document.getElementById("box");
+  var current = null;
+
+  function findOneNote(html, text) {
+    var found = "";
+    if (html) {
+      try {
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        var links = doc.querySelectorAll("a[href]");
+        for (var i = 0; i < links.length; i++) {
+          var h = links[i].getAttribute("href");
+          if (/^onenote:/i.test(h)) { found = h; break; }
+        }
+      } catch (e) {}
+    }
+    if (!found) {
+      var all = (text || "") + "\n" + (html || "");
+      var m = all.match(/onenote:[^\s"'<>]+/i);
+      if (m) found = m[0].replace(/&amp;/g, "&");
+    }
+    return found;
+  }
+
+  function titleOf(link) {
+    var t = "";
+    var hash = link.split("#")[1] || "";
+    t = hash.split("&section-id=")[0];
+    try { t = decodeURIComponent(t); } catch (e) {}
+    if (!t) {
+      var sec = link.split("#")[0].split("/").pop() || "";
+      try { sec = decodeURIComponent(sec); } catch (e) {}
+      t = sec.replace(/\.one$/i, "");
+    }
+    return t || "원노트 페이지";
+  }
+
+  function esc(s) { return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+  async function copyCurrent() {
+    if (!current) return;
+    var html = '<a href="' + esc(current.url) + '">' + esc(current.label) + '</a>';
+    var msg = document.getElementById("msg");
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html], {type: "text/html"}),
+        "text/plain": new Blob([current.url], {type: "text/plain"})
+      })]);
+      msg.textContent = "복사했어요. 로고스 메모에 붙여넣으세요.";
+    } catch (e) {
+      try { await navigator.clipboard.writeText(current.url); msg.textContent = "주소만 복사했어요. 로고스에서 글자에 링크로 걸어 주세요."; }
+      catch (e2) { msg.textContent = "자동 복사가 막혔어요. 위 링크를 길게 눌러 복사하세요."; }
+    }
+  }
+
+  function show(link) {
+    var label = "📓 원노트: " + titleOf(link);
+    current = { url: BASE + encodeURIComponent(link), label: label };
+    var a = document.getElementById("link");
+    a.textContent = label; a.href = current.url;
+    document.getElementById("result").style.display = "block";
+    document.getElementById("err").style.display = "none";
+    copyCurrent();
+  }
+
+  function fail() {
+    var err = document.getElementById("err");
+    err.innerHTML = "원노트 앱 주소(onenote:)를 찾지 못했어요.<br>" +
+      "• <b>맥 원노트</b>에서 복사했는지 확인해 주세요 (아이패드 원노트는 웹 주소만 복사돼요).<br>" +
+      "• 웹 주소만 있어도 로고스에서 크롬으로는 열려요.";
+    err.style.display = "block";
+    document.getElementById("result").style.display = "none";
+  }
+
+  box.addEventListener("paste", function (e) {
+    e.preventDefault();
+    var cd = e.clipboardData || window.clipboardData;
+    var html = cd.getData("text/html");
+    var text = cd.getData("text/plain");
+    box.textContent = text || "(붙여넣음)";
+    var link = findOneNote(html, text);
+    if (link) show(link); else fail();
+  });
+
+  document.getElementById("copy").addEventListener("click", copyCurrent);
+  document.getElementById("again").addEventListener("click", function () {
+    box.textContent = ""; current = null;
+    document.getElementById("result").style.display = "none";
+    document.getElementById("err").style.display = "none";
+    document.getElementById("msg").textContent = "";
+    box.focus();
+  });
+</script>
+</body>
+</html>
