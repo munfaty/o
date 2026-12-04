@@ -9,10 +9,14 @@
   .wrap { max-width: 640px; margin: 0 auto; }
   h1 { font-size: 20px; margin: 0 0 6px; }
   p.help { color: #666; font-size: 14px; margin: 0 0 16px; line-height: 1.5; }
-  #box { min-height: 90px; background: #fff; border: 2px dashed #b9a7e8; border-radius: 12px; padding: 14px; font-size: 14px; color: #555; outline: none; word-break: break-all; }
+  .step { font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  .step span { color: #999; font-weight: 400; }
+  #box { min-height: 70px; background: #fff; border: 2px dashed #b9a7e8; border-radius: 12px; padding: 14px; font-size: 14px; color: #555; outline: none; word-break: break-all; }
   #box:empty:before { content: "여기를 누르고 붙여넣기 (Cmd+V)"; color: #aaa; }
+  #info { width: 100%; box-sizing: border-box; background: #fff; border: 2px dashed #cfcfcf; border-radius: 12px; padding: 12px 14px; font-size: 14px; font-family: inherit; resize: vertical; min-height: 54px; outline: none; }
   #result { margin-top: 18px; display: none; background: #fff; border-radius: 12px; padding: 16px; }
-  #result a { color: #7c3aed; font-size: 16px; }
+  #preview { font-size: 15px; line-height: 1.7; }
+  #preview a { color: #7c3aed; }
   button { margin-top: 12px; padding: 12px 20px; font-size: 16px; border: 0; border-radius: 10px; background: #7c3aed; color: #fff; }
   button.sub { background: #e9e4f7; color: #4b2a9e; margin-left: 6px; }
   #msg { margin-top: 10px; font-size: 14px; color: #2f7d32; min-height: 18px; }
@@ -22,13 +26,19 @@
 <body>
 <div class="wrap">
   <h1>원노트 → 로고스 링크</h1>
-  <p class="help">맥 원노트에서 페이지를 우클릭 → <b>페이지에 대한 링크 복사</b> → 아래 칸에 붙여넣기.<br>
-  로고스용 링크가 자동으로 복사돼요. 로고스 메모에 Cmd+V 하면 끝.</p>
+  <p class="help">맥 원노트에서 페이지(또는 섹션)를 우클릭 → <b>링크 복사</b> → ①에 붙여넣기.<br>
+  논문 정보를 ②에 넣으면 함께 만들어져요. 로고스 메모에 Cmd+V 하면 끝.</p>
+
+  <div class="step">① 원노트 링크</div>
   <div id="box" contenteditable="true"></div>
+
+  <div class="step">② 논문 정보 <span>(선택) DBpia 표지의 APA Style 줄. 예: 노희원 (2001). 오경의 신학과 구조. 신학논단, 29, 7-30</span></div>
+  <textarea id="info" placeholder="여기에 붙여넣기 (없으면 비워 두세요)"></textarea>
+
   <div id="err"></div>
   <div id="result">
-    <div><a id="link" href="#" target="_blank"></a></div>
-    <button id="copy">로고스용 링크 복사</button>
+    <div id="preview"></div>
+    <button id="copy">로고스용으로 복사</button>
     <button id="again" class="sub">다시 하기</button>
     <div id="msg"></div>
   </div>
@@ -36,7 +46,9 @@
 <script>
   var BASE = "https://munfaty.github.io/o/?on=";
   var box = document.getElementById("box");
-  var current = null;
+  var info = document.getElementById("info");
+  var linkData = null;   // { url, label }
+  var current = null;    // { html, text }
 
   function findOneNote(html, text) {
     var found = "";
@@ -76,32 +88,54 @@
     return t || "원노트 페이지";
   }
 
+  // APA 한 줄 → { author, year, title, source }
+  function parseInfo(s) {
+    s = (s || "").replace(/\s+/g, " ").trim();
+    if (!s) return null;
+    var m = s.match(/^(.+?)\s*\((\d{4})[^)]*\)\.?\s*(.+?)\.\s+(.+?),\s*([^,]+?)(?:,\s*([\d\s\-–~]+))?\.?$/);
+    if (m) {
+      var src = "「" + m[4].trim() + "」 " + m[5].trim();
+      if (m[6]) src += ", " + m[6].replace(/\s/g, "").replace(/-/g, "–") + "쪽";
+      return { author: m[1].trim(), year: m[2], title: m[3].trim(), source: src };
+    }
+    return { raw: s };
+  }
+
   function esc(s) { return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
+  function build() {
+    if (!linkData) return;
+    var p = parseInfo(info.value);
+    var htmlLines = [], textLines = [];
+    if (p && p.title) {
+      htmlLines.push("📄 " + esc(p.title) + " — " + esc(p.author) + " (" + p.year + ")");
+      htmlLines.push(esc(p.source));
+      textLines.push("📄 " + p.title + " — " + p.author + " (" + p.year + ")", p.source);
+    } else if (p && p.raw) {
+      htmlLines.push("📄 " + esc(p.raw));
+      textLines.push("📄 " + p.raw);
+    }
+    htmlLines.push('<a href="' + esc(linkData.url) + '">' + esc(linkData.label) + '</a>');
+    textLines.push(linkData.label + ": " + linkData.url);
+    current = { html: htmlLines.join("<br>"), text: textLines.join("\n") };
+    document.getElementById("preview").innerHTML = current.html;
+    document.getElementById("result").style.display = "block";
+  }
+
   async function copyCurrent() {
+    build();
     if (!current) return;
-    var html = '<a href="' + esc(current.url) + '">' + esc(current.label) + '</a>';
     var msg = document.getElementById("msg");
     try {
       await navigator.clipboard.write([new ClipboardItem({
-        "text/html": new Blob([html], {type: "text/html"}),
-        "text/plain": new Blob([current.url], {type: "text/plain"})
+        "text/html": new Blob([current.html], {type: "text/html"}),
+        "text/plain": new Blob([current.text], {type: "text/plain"})
       })]);
       msg.textContent = "복사했어요. 로고스 메모에 붙여넣으세요.";
     } catch (e) {
-      try { await navigator.clipboard.writeText(current.url); msg.textContent = "주소만 복사했어요. 로고스에서 글자에 링크로 걸어 주세요."; }
-      catch (e2) { msg.textContent = "자동 복사가 막혔어요. 위 링크를 길게 눌러 복사하세요."; }
+      try { await navigator.clipboard.writeText(current.text); msg.textContent = "글자로만 복사했어요."; }
+      catch (e2) { msg.textContent = "자동 복사가 막혔어요. 위 내용을 선택해 복사하세요."; }
     }
-  }
-
-  function show(link) {
-    var label = "📓 원노트: " + titleOf(link);
-    current = { url: BASE + encodeURIComponent(link), label: label };
-    var a = document.getElementById("link");
-    a.textContent = label; a.href = current.url;
-    document.getElementById("result").style.display = "block";
-    document.getElementById("err").style.display = "none";
-    copyCurrent();
   }
 
   function fail() {
@@ -120,12 +154,19 @@
     var text = cd.getData("text/plain");
     box.textContent = text || "(붙여넣음)";
     var link = findOneNote(html, text);
-    if (link) show(link); else fail();
+    if (link) {
+      linkData = { url: BASE + encodeURIComponent(link), label: "📓 원노트: " + titleOf(link) };
+      document.getElementById("err").style.display = "none";
+      copyCurrent();
+    } else { linkData = null; fail(); }
   });
+
+  info.addEventListener("paste", function () { setTimeout(function () { if (linkData) copyCurrent(); }, 0); });
+  info.addEventListener("input", function () { if (linkData) { build(); document.getElementById("msg").textContent = "바뀌었어요. 복사 버튼을 눌러 주세요."; } });
 
   document.getElementById("copy").addEventListener("click", copyCurrent);
   document.getElementById("again").addEventListener("click", function () {
-    box.textContent = ""; current = null;
+    box.textContent = ""; info.value = ""; linkData = null; current = null;
     document.getElementById("result").style.display = "none";
     document.getElementById("err").style.display = "none";
     document.getElementById("msg").textContent = "";
