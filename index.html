@@ -30,7 +30,17 @@
 
   var target = "";
   var name = "";
-  if (q) {
+  var pdfMatch = q.match(/(?:^|&)pdf=([^&]*)/);
+  if (pdfMatch) {
+    // 3) PDF 형식: https://munfaty.github.io/o/?pdf=드라이브 안의 경로
+    //    → 아이패드 단축어 "논문 열기"를 실행해 파일 앱에서 PDF를 엶
+    var pdfPath = "";
+    try { pdfPath = decodeURIComponent(pdfMatch[1].replace(/\+/g, " ")); } catch (e) { pdfPath = pdfMatch[1]; }
+    name = pdfPath;
+    target = "shortcuts://run-shortcut?name=" + encodeURIComponent("논문 열기") + "&input=text&text=" + encodeURIComponent(pdfPath);
+    document.title = "PDF 열기";
+    document.getElementById("go").textContent = "파일 앱에서 PDF 열기";
+  } else if (q) {
     if (/(^|&)(vault|file|path)=/.test(q)) {
       target = "obsidian://open?" + q;
     } else {
@@ -41,7 +51,8 @@
 
   var go = document.getElementById("go");
   if (target) {
-    if (name) document.getElementById("label").textContent = "「" + name.split("/").pop() + "」 노트를 여는 중…";
+    if (pdfMatch) document.getElementById("label").textContent = "「" + name.split("/").pop() + "」 PDF를 여는 중…";
+    else if (name) document.getElementById("label").textContent = "「" + name.split("/").pop() + "」 노트를 여는 중…";
     go.href = target;
     window.location.href = target;
   } else {
